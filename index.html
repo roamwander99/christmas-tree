@@ -302,6 +302,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             initDraggableTitle();
             
             setMode('TREE');
+            window.__autoMusic();
         }
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
@@ -312,9 +313,89 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         window.updateTextConfig=()=> { const k=document.getElementById('font-select').value, l1=document.getElementById('input-line1').value, l2=document.getElementById('input-line2').value, s=document.getElementById('slider-fontsize').value, c=document.getElementById('color-picker').value; localStorage.setItem('v16_text_config',JSON.stringify({fontKey:k,line1:l1,line2:l2,size:s,color:c})); applyTextConfig(k,l1,l2,s,c); };
         function applyTextConfig(k,l1,l2,s,c) { const st=FONT_STYLES[k]||FONT_STYLES['style1']; const t1=document.getElementById('display-line1'), t2=document.getElementById('display-line2'), ct=document.getElementById('title-container'); ct.style.fontFamily=st.font; t1.innerText=l1; t2.innerText=l2; t1.style.letterSpacing=st.spacing; t2.style.letterSpacing=st.spacing; t1.style.textShadow=st.shadow; t2.style.textShadow=st.shadow; t1.style.textTransform=st.transform; t2.style.textTransform=st.transform; t1.style.color=c; t2.style.color=c; const fk=(window.IS_MOBILE)?0.34:0.48; t1.style.fontSize=(fk*s)+"px"; t2.style.fontSize=(fk*s)+"px"; }
         
-        window.toggleMusicPlay=()=> { if(!bgmAudio.src){ GEST.toast='🎵 还没上传音乐'; if(typeof refreshHint==='function') refreshHint(); return; } if(isMusicPlaying){ bgmAudio.pause(); isMusicPlaying=false; } else { bgmAudio.play(); isMusicPlaying=true; } updatePlayBtnUI(isMusicPlaying); };
+        window.toggleMusicPlay=()=> {
+            if(!bgmAudio.src) return window.playSiteMusic();
+            if(isMusicPlaying){ bgmAudio.pause(); isMusicPlaying=false; updatePlayBtnUI(false); return false; }
+            return window.playSiteMusic();
+        };
+        // 站点内置背景音乐（music/bgm.mp3）：点了才下载，避免 13MB 拖慢首屏
+        window.__loadSiteMusic = async function(){
+            if (bgmAudio.src) return true;
+            if (window.__siteMusicLoading) return window.__siteMusicLoading;
+            window.__siteMusicLoading = (async () => {
+                try {
+                    const r = await fetch('./music/bgm.mp3', { cache: 'force-cache' });
+                    if (!r.ok) return false;
+                    const b = await r.blob();
+                    bgmAudio.src = URL.createObjectURL(b);
+                    bgmAudio.loop = true;
+                    bgmAudio.volume = 0.5;
+                    return true;
+                } catch (e) { return false; }
+            })();
+            return window.__siteMusicLoading;
+        };
+        window.playSiteMusic = async function(){
+            if (!bgmAudio.src) {
+                GEST.toast = '🎵 正在加载音乐…'; GEST.toastUntil = performance.now() + 60000;
+                if (typeof refreshHint === 'function') refreshHint();
+                const ok = await window.__loadSiteMusic();
+                if (!ok) {
+                    GEST.toast = '🎵 音乐加载失败'; GEST.toastUntil = performance.now() + 2000;
+                    if (typeof refreshHint === 'function') refreshHint();
+                    return false;
+                }
+                GEST.toast = '🎵 音乐已加载'; GEST.toastUntil = performance.now() + 1500;
+            }
+            try {
+                await bgmAudio.play();
+                isMusicPlaying = true;
+            } catch (e) {
+                isMusicPlaying = false;
+            }
+            updatePlayBtnUI(isMusicPlaying);
+            if (typeof refreshHint === 'function') refreshHint();
+            return isMusicPlaying;
+        };
         window.replayMusic=()=> { if(!bgmAudio.src) return; bgmAudio.currentTime=0; bgmAudio.play(); isMusicPlaying=true; updatePlayBtnUI(true); };
         window.updateVolume=(v)=> { bgmAudio.volume=v/100; };
+        // 进页面自动放音乐：先尝试直接播；被浏览器自动播放策略拦截时，
+        // 挂一次性的首次触摸/点击/按键监听，用户一碰屏幕音乐立刻响。
+        window.__autoMusic = function(){
+            let unlocked = false;
+            const unlock = async () => {
+                if (unlocked || isMusicPlaying) return;
+                unlocked = true;
+                try { await bgmAudio.play(); isMusicPlaying = true; } catch (e) { isMusicPlaying = false; }
+                updatePlayBtnUI(isMusicPlaying);
+                GEST.toast = '';
+                if (typeof refreshHint === 'function') refreshHint();
+            };
+            const start = async () => {
+                const ok = await window.__loadSiteMusic();
+                if (!ok) return;
+                try {
+                    await bgmAudio.play();
+                    isMusicPlaying = true;
+                    updatePlayBtnUI(true);
+                    return;
+                } catch (e) {
+                    isMusicPlaying = false;
+                    updatePlayBtnUI(false);
+                }
+                GEST.toast = '🎵 点一下屏幕开启音乐';
+                GEST.toastUntil = performance.now() + 600000;
+                if (typeof refreshHint === 'function') refreshHint();
+                ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
+                    document.addEventListener(ev, unlock, { once: true, passive: true });
+                });
+            };
+            // 让首屏先渲染，1.5s 后再拉音乐，别和树的初始化抢带宽
+            setTimeout(function () {
+                if (window.requestIdleCallback) window.requestIdleCallback(start, { timeout: 4000 });
+                else start();
+            }, 1500);
+        };
         function updatePlayBtnUI(p) { document.getElementById('play-btn').innerText = p ? "⏸" : "⏯"; }
 
         window.updateRotationSpeed=(v)=> { CONFIG.interaction.rotationSpeed = parseFloat(v); };
