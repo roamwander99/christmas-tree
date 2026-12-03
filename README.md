@@ -4,6 +4,16 @@
 
 本目录是**离线可运行**的本地部署版：three.js、MediaPipe WASM、手势模型全部放在 `vendor/`，不再依赖 jsdelivr / storage.googleapis。
 
+## 永久公网地址（GitHub Pages）
+
+已经把精简版部署到 GitHub Pages，任何网络（含手机流量）都能直接打开，不需要开电脑服务：
+
+**https://roamwander99.github.io/christmas-tree/**
+
+- 仓库：https://github.com/roamwander99/christmas-tree
+- Pages 版本只包含运行所需文件（约 1.8 MB），已去掉用不上的 MediaPipe 手势引擎（17.7 MB）和手势模型（7.5 MB）
+- 要更新线上版本：改完 `index.html` 后把文件传到仓库即可，1～2 分钟后自动生效
+
 按你的要求，原来那 6 条手势指令已全部改成**键盘快捷键**，摄像头与 MediaPipe 默认不启动（浏览器不会再弹摄像头权限）。服务由 `serve.py` 提供**双栈**（IPv4 + IPv6），同一 Wi-Fi 能开；异地访问用 `tunnel.bat` 开公网隧道。
 
 ## 怎么用
