@@ -1,0 +1,52 @@
+[
+  {
+    "w": 594,
+    "h": 900,
+    "src": "photos/p01.jpg"
+  },
+  {
+    "w": 676,
+    "h": 900,
+    "src": "photos/p02.jpg"
+  },
+  {
+    "w": 505,
+    "h": 900,
+    "src": "photos/p03.jpg"
+  },
+  {
+    "w": 900,
+    "h": 684,
+    "src": "photos/p04.jpg"
+  },
+  {
+    "w": 506,
+    "h": 900,
+    "src": "photos/p05.jpg"
+  },
+  {
+    "w": 506,
+    "h": 900,
+    "src": "photos/p06.jpg"
+  },
+  {
+    "w": 675,
+    "h": 900,
+    "src": "photos/p07.jpg"
+  },
+  {
+    "w": 506,
+    "h": 900,
+    "src": "photos/p08.jpg"
+  },
+  {
+    "w": 506,
+    "h": 900,
+    "src": "photos/p09.jpg"
+  },
+  {
+    "w": 651,
+    "h": 900,
+    "src": "photos/p10.jpg"
+  }
+]
