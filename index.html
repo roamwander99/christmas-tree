@@ -242,6 +242,30 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function loadPhotosFromDB(){if(EXPORTED_DATA) return Promise.resolve(EXPORTED_DATA.photos || []); if(!db)return Promise.resolve([]); return new Promise(r=>{db.transaction('photos',"readonly").objectStore('photos').getAll().onsuccess=e=>r(e.target.result)});}
         function deletePhotoFromDB(i){if(db)db.transaction('photos',"readwrite").objectStore('photos').delete(i);}
         function clearPhotosDB(){if(db)db.transaction('photos',"readwrite").objectStore('photos').clear();}
+        // 站点内置照片：读取 photos/photos.json（["photos/a.jpg", ...] 或 [{src:"..."}]），
+        // 让手机等没有本地上传记录的设备也能看到同一批照片。
+        window.__loadSitePhotos = async function(){
+            let list=null;
+            try{
+                const r=await fetch('./photos/photos.json?t='+Date.now(),{cache:'no-store'});
+                if(!r.ok) return 0;
+                list=await r.json();
+            }catch(e){ return 0; }
+            if(!Array.isArray(list)) return 0;
+            let n=0;
+            for(const item of list){
+                const src=(typeof item==='string')?item:(item&&item.src);
+                if(!src) continue;
+                try{
+                    const b=await fetch(src,{cache:'force-cache'}).then(x=>x.ok?x.blob():null);
+                    if(!b) continue;
+                    const dataUrl=await new Promise(res=>{const fr=new FileReader();fr.onload=ev=>res(ev.target.result);fr.readAsDataURL(b);});
+                    createPhotoTexture(dataUrl,null);
+                    n++;
+                }catch(e){}
+            }
+            return n;
+        };
         function saveMusicToDB(b){if(!db)return;const t=db.transaction('music',"readwrite");t.objectStore('music').put({id:'bgm',data:b});}
         function loadMusicFromDB(){if(EXPORTED_DATA && EXPORTED_DATA.music) return Promise.resolve(dataURLtoBlob(EXPORTED_DATA.music)); if(!db)return Promise.resolve(null);return new Promise(r=>{db.transaction('music',"readonly").objectStore('music').get('bgm').onsuccess=e=>r(e.target.result?e.target.result.data:null)});}
         function dataURLtoBlob(dataurl) { var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1], bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n); while(n--){ u8arr[n] = bstr.charCodeAt(n); } return new Blob([u8arr], {type:mime}); }
@@ -266,6 +290,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 
                 const ps=await loadPhotosFromDB(); 
                 if(ps?.length>0){ photoMeshGroup.clear(); particleSystem=particleSystem.filter(p=>p.type!=='PHOTO'); ps.forEach(i=>createPhotoTexture(i.data, i.id)); } 
+                try { await window.__loadSitePhotos(); } catch(e) { console.warn('site photos', e); } 
                 
                 const ms=await loadMusicFromDB(); 
                 if(ms){ bgmAudio.src=URL.createObjectURL(ms); if(EXPORTED_DATA) { document.body.addEventListener('click', () => { if(!isMusicPlaying) toggleMusicPlay(); }, { once: true }); } updatePlayBtnUI(false); } 
