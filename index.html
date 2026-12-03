@@ -319,18 +319,18 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             window.__musicUserPaused = false;
             return window.playSiteMusic();
         };
-        // 站点内置背景音乐（music/bgm.mp3）：点了才下载，避免 13MB 拖慢首屏
+        // 站点内置背景音乐（music/bgm.mp3）：直接给 <audio> 一个 URL，
+// 浏览器边下边播（HTTP Range），不必等 13MB 全部下完才出声。
         window.__loadSiteMusic = async function(){
             if (bgmAudio.src) return true;
             if (window.__siteMusicLoading) return window.__siteMusicLoading;
             window.__siteMusicLoading = (async () => {
                 try {
-                    const r = await fetch('./music/bgm.mp3', { cache: 'force-cache' });
-                    if (!r.ok) return false;
-                    const b = await r.blob();
-                    bgmAudio.src = URL.createObjectURL(b);
+                    bgmAudio.preload = 'auto';
                     bgmAudio.loop = true;
                     bgmAudio.volume = 0.5;
+                    bgmAudio.src = './music/bgm.mp3';
+                    bgmAudio.load();
                     return true;
                 } catch (e) { return false; }
             })();
