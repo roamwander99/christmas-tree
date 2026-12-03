@@ -314,8 +314,9 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function applyTextConfig(k,l1,l2,s,c) { const st=FONT_STYLES[k]||FONT_STYLES['style1']; const t1=document.getElementById('display-line1'), t2=document.getElementById('display-line2'), ct=document.getElementById('title-container'); ct.style.fontFamily=st.font; t1.innerText=l1; t2.innerText=l2; t1.style.letterSpacing=st.spacing; t2.style.letterSpacing=st.spacing; t1.style.textShadow=st.shadow; t2.style.textShadow=st.shadow; t1.style.textTransform=st.transform; t2.style.textTransform=st.transform; t1.style.color=c; t2.style.color=c; const fk=(window.IS_MOBILE)?0.34:0.48; t1.style.fontSize=(fk*s)+"px"; t2.style.fontSize=(fk*s)+"px"; }
         
         window.toggleMusicPlay=()=> {
-            if(!bgmAudio.src) return window.playSiteMusic();
-            if(isMusicPlaying){ bgmAudio.pause(); isMusicPlaying=false; updatePlayBtnUI(false); return false; }
+            if(!bgmAudio.src) { window.__musicUserPaused = false; return window.playSiteMusic(); }
+            if(isMusicPlaying){ bgmAudio.pause(); isMusicPlaying=false; window.__musicUserPaused = true; updatePlayBtnUI(false); return false; }
+            window.__musicUserPaused = false;
             return window.playSiteMusic();
         };
         // 站点内置背景音乐（music/bgm.mp3）：点了才下载，避免 13MB 拖慢首屏
@@ -350,6 +351,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             try {
                 await bgmAudio.play();
                 isMusicPlaying = true;
+                window.__musicUserPaused = false;
             } catch (e) {
                 isMusicPlaying = false;
             }
@@ -359,42 +361,50 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         };
         window.replayMusic=()=> { if(!bgmAudio.src) return; bgmAudio.currentTime=0; bgmAudio.play(); isMusicPlaying=true; updatePlayBtnUI(true); };
         window.updateVolume=(v)=> { bgmAudio.volume=v/100; };
-        // 进页面自动放音乐：先尝试直接播；被浏览器自动播放策略拦截时，
-        // 挂一次性的首次触摸/点击/按键监听，用户一碰屏幕音乐立刻响。
+        // 进页面自动放音乐：
+        // 1) 页面加载完先静默尝试 play()，支持自动播放的浏览器直接就响；
+        // 2) 一开始就挂上首次触摸/点击/按键监听（不是等失败才挂），保证“一碰就响”；
+        // 3) 用户自己按了暂停就不再自动恢复。
+        window.__musicUserPaused = false;
         window.__autoMusic = function(){
-            let unlocked = false;
-            const unlock = async () => {
-                if (unlocked || isMusicPlaying) return;
-                unlocked = true;
-                try { await bgmAudio.play(); isMusicPlaying = true; } catch (e) { isMusicPlaying = false; }
-                updatePlayBtnUI(isMusicPlaying);
-                GEST.toast = '';
-                if (typeof refreshHint === 'function') refreshHint();
-            };
-            const start = async () => {
-                const ok = await window.__loadSiteMusic();
-                if (!ok) return;
+            const tryPlay = async () => {
+                if (isMusicPlaying) return true;
                 try {
                     await bgmAudio.play();
                     isMusicPlaying = true;
                     updatePlayBtnUI(true);
-                    return;
+                    GEST.toast = '';
+                    if (typeof refreshHint === 'function') refreshHint();
+                    return true;
                 } catch (e) {
                     isMusicPlaying = false;
                     updatePlayBtnUI(false);
+                    return false;
                 }
-                GEST.toast = '🎵 点一下屏幕开启音乐';
-                GEST.toastUntil = performance.now() + 600000;
-                if (typeof refreshHint === 'function') refreshHint();
-                ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
-                    document.addEventListener(ev, unlock, { once: true, passive: true });
-                });
             };
-            // 让首屏先渲染，1.5s 后再拉音乐，别和树的初始化抢带宽
+            const onGesture = function () {
+                if (isMusicPlaying || window.__musicUserPaused) return;
+                if (bgmAudio.src) { tryPlay(); return; }
+                window.__loadSiteMusic().then(function (ok) { if (ok) tryPlay(); });
+            };
+            ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+                document.addEventListener(ev, onGesture, { passive: true });
+            });
+            const start = async function () {
+                const ok = await window.__loadSiteMusic();
+                if (!ok) return;
+                const played = await tryPlay();
+                if (!played) {
+                    GEST.toast = '🎵 点一下屏幕开启音乐';
+                    GEST.toastUntil = performance.now() + 600000;
+                    if (typeof refreshHint === 'function') refreshHint();
+                }
+            };
+            // 让首屏先渲染，1.2s 后再拉音乐，别和树的初始化抢带宽
             setTimeout(function () {
                 if (window.requestIdleCallback) window.requestIdleCallback(start, { timeout: 4000 });
                 else start();
-            }, 1500);
+            }, 1200);
         };
         function updatePlayBtnUI(p) { document.getElementById('play-btn').innerText = p ? "⏸" : "⏯"; }
 
