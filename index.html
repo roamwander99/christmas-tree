@@ -343,6 +343,12 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             }
         }
 
+        window.__pageUrl = function(){
+            let p = location.pathname.replace(/index\.html$/i, '');
+            if (!p.endsWith('/')) p += '/';
+            return location.origin + p;
+        };
+
         window.setQrTarget = function(kind) {
             const st = window.__qrState;
             st.target = kind;
@@ -356,7 +362,9 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                     ? '异地访问：手机连任何网络（含流量）都能打开。这是临时公网地址，重启隧道会变，变了重新扫码。'
                     : '暂时没有公网地址。双击 tunnel.bat 开一条公网隧道，再回来看这一页。';
             } else {
-                if (tipEl) tipEl.textContent = st.urls.lan ? '手机与电脑连同一个 Wi-Fi 后扫码即可。' : '没检测到局域网地址，请用「启动圣诞树.bat」启动。';
+                if (tipEl) tipEl.textContent = st.info
+                    ? (st.urls.lan ? '手机与电脑连同一个 Wi-Fi 后扫码即可。' : '没检测到局域网地址，请用「启动圣诞树.bat」启动。')
+                    : '扫码可在任何网络（含手机流量）下打开这个公网地址，永久有效。';
             }
             renderQr(kind === 'v6' ? (st.urls.remote || st.urls.v6) : st.urls.lan);
         };
@@ -370,13 +378,13 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 const tipEl = document.getElementById('qr-tip');
                 if (tipEl) tipEl.textContent = '二维码组件加载失败，请手动输入下面的地址。';
                 const urlEl = document.getElementById('qr-url');
-                if (urlEl) urlEl.textContent = location.origin + '/';
+                if (urlEl) urlEl.textContent = window.__pageUrl();
                 return;
             }
             const info = await window.__lanInfo();
             const st = window.__qrState;
             st.info = info;
-            const base = location.origin + '/';
+            const base = window.__pageUrl();
             st.urls = {
                 lan: (info && info.url) ? info.url : (location.host.indexOf(']') < 0 ? base : null),
                 remote: (info && info.remote) ? info.remote + '/' : null,
